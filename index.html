@@ -1,0 +1,277 @@
+<script type="text/javascript">
+        var gk_isXlsx = false;
+        var gk_xlsxFileLookup = {};
+        var gk_fileData = {};
+        function filledCell(cell) {
+          return cell !== '' && cell != null;
+        }
+        function loadFileData(filename) {
+        if (gk_isXlsx && gk_xlsxFileLookup[filename]) {
+            try {
+                var workbook = XLSX.read(gk_fileData[filename], { type: 'base64' });
+                var firstSheetName = workbook.SheetNames[0];
+                var worksheet = workbook.Sheets[firstSheetName];
+
+                // Convert sheet to JSON to filter blank rows
+                var jsonData = XLSX.utils.sheet_to_json(worksheet, { header: 1, blankrows: false, defval: '' });
+                // Filter out blank rows (rows where all cells are empty, null, or undefined)
+                var filteredData = jsonData.filter(row => row.some(filledCell));
+
+                // Heuristic to find the header row by ignoring rows with fewer filled cells than the next row
+                var headerRowIndex = filteredData.findIndex((row, index) =>
+                  row.filter(filledCell).length >= filteredData[index + 1]?.filter(filledCell).length
+                );
+                // Fallback
+                if (headerRowIndex === -1 || headerRowIndex > 25) {
+                  headerRowIndex = 0;
+                }
+
+                // Convert filtered JSON back to CSV
+                var csv = XLSX.utils.aoa_to_sheet(filteredData.slice(headerRowIndex)); // Create a new sheet from filtered array of arrays
+                csv = XLSX.utils.sheet_to_csv(csv, { header: 1 });
+                return csv;
+            } catch (e) {
+                console.error(e);
+                return "";
+            }
+        }
+        return gk_fileData[filename] || "";
+        }
+        </script><!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>随机吃什么</title>
+    <style>
+        body {
+            font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+            background: #000;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            min-height: 100vh;
+            margin: 0;
+            color: #fff;
+            overflow: hidden;
+            position: relative;
+        }
+        body::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: radial-gradient Circle, rgba(255, 107, 107, 0.2), transparent 70%);
+            z-index: -1;
+        }
+        .container {
+            background: rgba(20, 20, 20, 0.9);
+            backdrop-filter: blur(15px);
+            padding: 3rem;
+            border-radius: 1.5rem;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            max-width: 700px;
+            width: 90%;
+            text-align: center;
+            position: relative;
+            border: 1px solid rgba(255, 107, 107, 0.3);
+        }
+        h1 {
+            font-size: 2.5rem;
+            margin-bottom: 2rem;
+            color: #fff;
+            text-shadow: 0 0 10px rgba(255, 107, 107, 0.7);
+            position: relative;
+            z-index: 1;
+            letter-spacing: 2px;
+            font-weight: 300;
+        }
+        .controls {
+            display: flex;
+            justify-content: center;
+            gap: 1.5rem;
+            margin-bottom: 2rem;
+        }
+        select, button {
+            padding: 0.8rem 2rem;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            position: relative;
+            z-index: 1;
+            background: transparent;
+            color: #fff;
+            border: 1px solid rgba(255, 107, 107, 0.5);
+        }
+        select {
+            padding: 0.8rem 2rem;
+            font-size: 1.1rem;
+            border: none;
+            border-radius: 2rem;
+            cursor: pointer;
+            transition: all 0.3s ease;
+            background-color: rgba(20, 20, 20, 0.9);
+            color: #fff;
+            border: 1px solid rgba(255, 107, 107, 0.5);
+            appearance: none; /* 移除系统样式 */
+            -webkit-appearance: none;
+            -moz-appearance: none;
+            background-image: url("data:image/svg+xml;charset=US-ASCII,%3Csvg xmlns='http://www.w3.org/2000/svg' fill='%23ffffff' viewBox='0 0 24 24'%3E%3Cpath d='M7 10l5 5 5-5z'/%3E%3C/svg%3E");
+            background-repeat: no-repeat;
+            background-position: right 1rem center;
+            background-size: 1rem;
+        }
+
+        button {
+            background: linear-gradient(90deg, #ff4d4d, #ff8e53);
+            border: none;
+            font-weight: 500;
+        }
+        select:hover, button:hover {
+            transform: scale(1.05);
+            box-shadow: 0 0 15px rgba(255, 107, 107, 0.5);
+        }
+        #result {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+            gap: 1rem;
+            justify-content: center;
+            min-height: 120px;
+            padding: 1.5rem;
+            background: rgba(255, 255, 255, 0.05);
+            border-radius: 1rem;
+            position: relative;
+            z-index: 1;
+        }
+        .food-item {
+            background: linear-gradient(135deg, #ff4d4d, #ff8e53);
+            color: white;
+            padding: 0.8rem;
+            border-radius: 0.8rem;
+            font-size: 1rem;
+            font-weight: 400;
+            text-align: center;
+            position: relative;
+            overflow: hidden;
+            animation: fadeIn 0.5s ease forwards;
+            opacity: 0;
+            transform: translateY(20px);
+            box-shadow: 0 5px 15px rgba(0, 0, 0, 0.3);
+            transition: transform 0.3s ease, box-shadow 0.3s ease;
+        }
+        .food-item::before {
+            content: '';
+            position: absolute;
+            top: 0;
+            left: -100%;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.3), transparent);
+            transition: 0.5s;
+        }
+        .food-item:hover::before {
+            left: 100%;
+        }
+        .food-item:hover {
+            transform: scale(1.05);
+            box-shadow: 0 8px 20px rgba(255, 107, 107, 0.6);
+        }
+        @keyframes fadeIn {
+            to { opacity: 1; transform: translateY(0); }
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            z-index: -2;
+            pointer-events: none;
+        }
+    </style>
+</head>
+<body>
+    <canvas id="bgCanvas"></canvas>
+    <div class="container">
+        <h1>今天吃什么？🍴</h1>
+        <div class="controls">
+            <select id="count">
+                <option value="1">1个</option>
+                <option value="3">3个</option>
+                <option value="5" selected>5个</option>
+                <option value="7">7个</option>
+                <option value="10">10个</option>
+            </select>
+            <button onclick="pickRandomFoods()">随机挑选</button>
+        </div>
+        <div id="result"></div>
+    </div>
+    <script>
+        const foodString = "馄饨 拉面 烩面 热干面 刀削面 油泼面 炸酱面 炒面 重庆小面 米线 酸辣粉 土豆粉 螺蛳粉 凉皮儿 麻辣烫 肉夹馍 羊肉汤 炒饭 盖浇饭 卤肉饭 烤肉饭 黄焖鸡米饭 驴肉火烧 川菜 麻辣香锅 火锅 酸菜鱼 烤串 披萨 烤鸭 汉堡 炸鸡 寿司 蟹黄包 煎饼果子 生煎 炒年糕 饺子 水饺 蒸饺 锅贴 包子 肉包 菜包 汤包 小笼包 烧麦 春卷 糯米鸡 粽子 汤圆 烧饼 油条 豆浆 豆腐脑 粥 白粥 皮蛋瘦肉粥 八宝粥 煎饼 葱油饼 手抓饼 鸡蛋灌饼 杂粮煎饼 千层饼 馅饼 牛肉饼 驴肉饼 月饼 麻花 糖葫芦 臭豆腐 烤冷面 烤面筋 铁板烧 铁板鱿鱼 关东煮 章鱼小丸子 烤红薯 糖炒栗子 爆米花 奶茶 珍珠奶茶 果茶 酸梅汤 绿豆汤 红豆汤 银耳汤 烧仙草 凉粉 龟苓膏 冰粉 冰淇淋 雪糕 甜筒 蛋挞 葡式蛋挞 蛋糕 奶油蛋糕 芝士蛋糕 慕斯蛋糕 提拉米苏 布丁 焦糖布丁 芒果布丁 双皮奶 姜撞奶 杨枝甘露 椰子冻 水果沙拉 酸奶 水果捞 烤鱼 水煮鱼 剁椒鱼头 红烧鱼 清蒸鱼 糖醋鱼 鱼香肉丝 宫保鸡丁 辣子鸡 回锅肉 红烧肉 东坡肉 梅菜扣肉 粉蒸肉 京酱肉丝 木须肉 溜肉段 糖醋里脊 锅包肉 小鸡炖蘑菇 地三鲜 干煸豆角 虎皮青椒 麻婆豆腐 家常豆腐 红烧茄子 鱼香茄子 拔丝地瓜 糖醋排骨 红烧排骨 酱骨架 烤羊排 羊蝎子 羊肉串 烤鸡翅 鸡公煲 口水鸡 辣子鸡丁 夫妻肺片 担担面 红油抄手 钟水饺 冒菜 串串香 钵钵鸡 凉拌木耳 拍黄瓜 凉拌海带丝 皮蛋 卤蛋 茶叶蛋 酱牛肉 卤鸭 盐水鸭 叫花鸡 烤全羊 涮羊肉 手抓羊肉 羊杂汤 牛杂汤 牛肉面 兰州拉面 牛肉汤 驴打滚 艾窝窝 豌豆黄 芸豆卷 驴肉汤 羊肉泡馍 臊子面 岐山臊子面 荞麦面 猫耳朵 过桥米线 砂锅米线 砂锅粉 桂林米粉 柳州螺蛳粉 花甲粉 鸭血粉丝汤 鸭血粉丝 砂锅粥 皮蛋粥 海鲜粥 蟹黄粥 生滚粥 煲仔饭 腊味饭 排骨饭 牛腩饭 叉烧饭 烧鹅饭 海南鸡饭 咖喱饭 寿喜烧 日式拉面 味增汤 乌冬面 荞麦冷面 冷面 韩式拌饭 石锅拌饭 紫菜包饭 泡菜炒饭 参鸡汤 韩式炸鸡 烤五花肉 部队锅 泡菜锅 豆腐锅 寿司卷 刺身 天妇罗 鳗鱼饭 亲子丼 牛肉饭 豚骨拉面 酱油拉面 盐味拉面 意大利面 意式烩饭 焗饭 奶油蘑菇汤 罗宋汤 法式洋葱汤 薯条 炸鱼薯条 热狗 三明治 俱乐部三明治 卷饼 墨西哥卷饼 鸡肉卷 沙拉 凯撒沙拉 希腊沙拉 牛排 烤鸡 烤火鸡 意式薄饼披萨 芝士披萨 夏威夷披萨 煎蛋 荷包蛋 蛋炒饭 番茄炒蛋 葱花蛋 蛋花汤 西红柿鸡蛋汤 紫菜蛋花汤 疙瘩汤 馓子汤 鸡汤 老母鸡汤 排骨汤 冬瓜排骨汤 莲藕排骨汤 玉米排骨汤 海带排骨汤 鱼头汤 鲫鱼汤 豆腐鱼汤 酸菜鱼汤 番茄鱼片汤 三鲜汤 酸汤肥牛 酸汤鱼 毛血旺 水煮肉片 辣白菜 泡菜 韩式泡菜 泡菜饼 煎饼卷大葱 山东大饼 发糕 玉米发糕 红糖糕 糯米糕 松糕 绿豆糕 豌豆糕 桂花糕 马拉糕 椰汁糕 芋头糕 萝卜糕 糯米团 糯米饭 椰香糯米饭 菠萝饭 竹筒饭 香菇鸡饭 排骨煲仔饭 腊肠饭 牛柳炒饭 海鲜炒饭 扬州炒饭 蛋包饭 咖喱鸡饭 咖喱牛肉饭 咖喱海鲜饭 鸡丝凉面 担担凉面 芝麻酱凉面 北京炸酱面 山西刀削面 河南烩面 陕西油泼面 武汉热干面 四川担担面 贵州肠旺面 云南过桥米线 广西桂林米粉 湖南米粉 江西炒粉 东北大拉皮 凉拌粉皮 凉拌豆腐皮 凉拌鸡丝 凉拌牛肚 凉拌猪耳朵 酱猪蹄 红烧猪蹄 卤猪脚 猪脚饭 猪杂粥 猪肝粥 猪血汤 猪肚汤 鸡杂汤 鸡丝汤 鸡蛋羹 蒸蛋 蟹黄豆腐 蟹粉豆腐 蟹黄面 蟹黄汤包 蟹粉小笼 虾仁饺子 虾仁烧麦 虾仁炒饭 虾仁粥 虾球 炸虾 椒盐虾 宫保虾球 糖醋虾 干烧虾 油焖大虾 蒜蓉虾 基围虾 白灼虾 椒盐 squid 椒盐排骨 椒盐鸡翅 炸鸡排 鸡排饭 鸡腿饭 鸡翅饭 奥尔良烤翅 蜜汁烤翅 烤鸡腿 烤鸡排 烤牛排 黑椒牛柳 黑椒牛排 西冷牛排 菲力牛排 沙朗牛排 牛肉卷 牛肉汉堡 鸡肉汉堡 鱼肉汉堡 薯饼 薯格 烤薯条 地瓜条 炸薯条 炸薯饼 炸鱼块 炸鱼排 鱼香肉丝饭 鱼香肉丝面 宫保鸡丁饭 宫保鸡丁面 麻婆豆腐饭 麻婆豆腐面 红烧狮子头 红烧肉饭 清蒸鲈鱼 清蒸鲳鱼 红烧鲫鱼 红烧带鱼 糖醋带鱼 干烧鱼 煎鱼 烤鱼串 烤鱿鱼 烤海鲜 烤生蚝 蒜蓉生蚝 炭烤生蚝 蒜蓉粉丝蒸扇贝 清蒸扇贝 椒盐扇贝 烤扇贝 海鲜烩饭 海鲜意面 海鲜披萨 蘑菇披萨 火腿披萨 牛肉披萨 鸡肉披萨 墨西哥辣椒披萨 奶油意面 番茄意面 黑椒意面 千层面 意式饺子 意式肉酱面 意式海鲜面 法式焗蜗牛 法式鹅肝 法式焗饭 法式可丽饼 法式煎饼 法式苹果派 美式苹果派 美式南瓜派 芝士条 奶酪棒 奶酪球 奶酪焗饭 奶酪焗薯 奶酪焗龙虾 奶酪焗螃蟹 蟹柳沙拉 蟹柳寿司 鳗鱼寿司 三文鱼刺身 金枪鱼刺身 海胆刺身 寿司拼盘 日式炸猪排 日式咖喱饭 日式煎饺 日式烤鱼 日式天妇罗饭 日式乌冬面 日式荞麦面 日式冷荞面 日式味增拉面 日式酱汤 韩式海鲜饼 韩式炸酱面 韩式冷面 韩式辣白菜汤 韩式豆腐汤 韩式烤牛肉 韩式烤猪肉 韩式烤鸡 韩式辣鸡翅 韩式辣年糕 韩式辣炒鱿鱼 韩式紫菜汤 锅盔 豆腐乳 酱香饼 葱花饼 糖饼 油酥饼 芝麻饼 糖火烧 豆沙包 豆沙饼 红豆糕 枣泥糕 马蹄糕 白切鸡 脆皮烤乳猪 香芋扣肉 蚝油牛肉 广式烤鸭 广式烧鹅 叉烧肉 红烧乳鸽 潮州卤水拼盘 阿一鲍鱼 东江盐焗鸡 豉汁蒸排骨 生焗鱼头 狗肉煲 香滑鲈鱼球 清蒸东星斑 蜜汁叉烧 脆皮烧肉 鲍汁扣辽参 白灼象拔蚌 白灼花螺 白灼广东菜心 蒜香骨 椰汁冰糖燕窝 木瓜炖雪蛤 太爷鸡 广州文昌鸡 萝卜牛腩煲 鱼头豆腐汤 菠萝咕噜肉 蚝油生菜 白切贵妃鸡 上汤娃娃菜 鱼香茄子煲 姜葱焗肉蟹 猪肠粉 潮州生腌海鲜 潮州牛肉火锅 潮州牛肉丸 潮州砂锅粥 潮汕鱼丸 潮州粉粿 什锦乌石参 潮州打冷 卤鹅肝 卤水猪手 芙蓉虾 沙茶牛肉 护国菜 潮式肠粉";
+        const foods = foodString.split(" ").filter(item => item.trim() !== "");
+        function pickRandomFoods() {
+            const count = parseInt(document.getElementById('count').value);
+            const result = document.getElementById('result');
+            result.innerHTML = '';
+            const shuffled = foods.sort(() => 0.5 - Math.random());
+            for (let i = 0; i < count && i < foods.length; i++) {
+                const div = document.createElement('div');
+                div.className = 'food-item';
+                div.textContent = shuffled[i];
+                div.style.animationDelay = `${i * 0.1}s`;
+                result.appendChild(div);
+            }
+        }
+        const canvas = document.getElementById('bgCanvas');
+        const ctx = canvas.getContext('2d');
+        canvas.width = window.innerWidth;
+        canvas.height = window.innerHeight;
+        let particles = [];
+        class Particle {
+            constructor() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 3 + 1;
+                this.speedX = Math.random() * 0.5 - 0.25;
+                this.speedY = Math.random() * 0.5 - 0.25;
+                this.opacity = Math.random() * 0.5 + 0.3;
+            }
+            update() {
+                this.x += this.speedX;
+                this.y += this.speedY;
+                if (this.x < 0 || this.x > canvas.width) this.speedX *= -1;
+                if (this.y < 0 || this.y > canvas.height) this.speedY *= -1;
+            }
+            draw() {
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fillStyle = `rgba(255, 107, 107, ${this.opacity})`;
+                ctx.fill();
+            }
+        }
+        function initParticles() {
+            particles = [];
+            for (let i = 0; i < 50; i++) {
+                particles.push(new Particle());
+            }
+        }
+        function animateParticles() {
+            ctx.clearRect(0, 0, canvas.width, canvas.height);
+            particles.forEach(p => {
+                p.update();
+                p.draw();
+            });
+            requestAnimationFrame(animateParticles);
+        }
+        initParticles();
+        animateParticles();
+        window.addEventListener('resize', () => {
+            canvas.width = window.innerWidth;
+            canvas.height = window.innerHeight;
+            initParticles();
+        });
+    </script>
+</body>
+</html>
